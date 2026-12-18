@@ -1,0 +1,18 @@
+node_modules
+.next
+next-env.d.ts
+
+# env files
+.env*
+!.env.example
+
+# admin settings saved locally (CA, X)
+/.data
+
+# X media workspace: tools and rendered files stay local
+/marketing/x-media/node_modules
+/marketing/x-media/out
+
+# local tooling and build caches
+/.claude
+*.tsbuildinfo

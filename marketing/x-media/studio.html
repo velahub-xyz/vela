@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vela X media studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500&display=block" rel="stylesheet">
+<style>html,body{margin:0;background:#111}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Every designed image and GIF for the X posts, drawn on one canvas. render.mjs opens this page with
+// ?scene=..&w=..&h=.. (plus text params for the templates) and calls draw(t) once per frame.
+// Brand: ink #eeeff2, silver #d3d5db, cool #9a9ba7, dark #1f1d1f, font Exo 2. No contract address anywhere.
+const Q = new URLSearchParams(location.search);
+const W = +Q.get('w') || 1600, H = +Q.get('h') || 900, S = W / 1600;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const g = cv.getContext('2d');
+const INK = '#eeeff2', SILVER = '#d3d5db', COOL = '#9a9ba7', DARK = '#1f1d1f';
+const ink = (a) => `rgba(238,239,242,${a})`;
+const F = (size, weight = 300) => `${weight} ${size * S}px "Exo 2", system-ui, sans-serif`;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const span = (t, a, b) => clamp((t - a) / (b - a));
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// ---------- shared drawing ----------
+const FIELD = (() => { seed = 11; return Array.from({ length: 220 }, () => ({ x: rnd(), y: rnd(), r: .4 + rnd() * 1.3, a: .15 + rnd() * .55, p: rnd() * 6.28, s: .6 + rnd() * 1.6 })); })();
+function bg(t = 0, glow = .07) {
+  g.fillStyle = DARK; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(W / 2, H * .42, 0, W / 2, H * .42, W * .62);
+  rg.addColorStop(0, ink(glow)); rg.addColorStop(1, 'rgba(31,29,31,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  for (const s of FIELD) {
+    g.globalAlpha = s.a * (.65 + .35 * Math.sin(t * s.s + s.p));
+    g.fillStyle = INK; g.beginPath(); g.arc(s.x * W, s.y * H, s.r * S * 1.2, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  // soft vignette
+  const v = g.createRadialGradient(W / 2, H / 2, W * .3, W / 2, H / 2, W * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+}
+function star(x, y, r, a = 1) {
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a;
+  const gl = g.createRadialGradient(x, y, 0, x, y, r * 7);
+  gl.addColorStop(0, ink(.55)); gl.addColorStop(.25, ink(.16)); gl.addColorStop(1, ink(0));
+  g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 7, 0, 7); g.fill();
+  g.strokeStyle = ink(.5); g.lineWidth = Math.max(.6, r * .22);
+  g.beginPath(); g.moveTo(x - r * 4.2, y); g.lineTo(x + r * 4.2, y); g.moveTo(x, y - r * 4.2); g.lineTo(x, y + r * 4.2); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.restore();
+}
+function line(x1, y1, x2, y2, a = .5, p = 1, w = 1.2, dash) {
+  if (a <= 0 || p <= 0) return;
+  g.save(); g.strokeStyle = ink(a); g.lineWidth = w * S; if (dash) g.setLineDash(dash.map((d) => d * S));
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p); g.stroke(); g.restore();
+}
+const WM = ['M4 6 18 38 32 6', 'M68 6H48V38H68M48 22H64', 'M84 6V38H104', 'M120 38 134 6 148 38'].map((d) => new Path2D(d));
+const WM_DOT = new Path2D('M134 27m-3.2 0a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0');
+const WM_SPARK = new Path2D('M160 4 161.5 8 165.5 9.5 161.5 11 160 15 158.5 11 154.5 9.5 158.5 8Z');
+function wordmark(cx, cy, w, a = 1) {
+  const k = w / 170; g.save(); g.globalAlpha = a; g.translate(cx - w / 2, cy - 22 * k); g.scale(k, k);
+  g.strokeStyle = INK; g.lineWidth = 2.2; g.lineJoin = 'miter'; WM.forEach((p) => g.stroke(p));
+  g.fillStyle = INK; g.fill(WM_DOT); g.fillStyle = SILVER; g.fill(WM_SPARK); g.restore();
+}
+function text(s, x, y, { size = 40, weight = 300, color = INK, align = 'center', track = 0, alpha = 1, base = 'alphabetic' } = {}) {
+  g.save(); g.globalAlpha = alpha; g.font = F(size, weight); g.fillStyle = color; g.textAlign = align; g.textBaseline = base;
+  if ('letterSpacing' in g) g.letterSpacing = `${track * S}px`;
+  g.fillText(s, x, y); g.restore();
+}
+function eyebrow(s, x, y, align = 'center', alpha = 1) { text(s.toUpperCase(), x, y, { size: 18, weight: 500, color: COOL, track: 6, align, alpha }); }
+function rrect(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function panel(x, y, w, h, r = 22, fill = 'rgba(39,37,39,.92)', stroke = ink(.16)) {
+  rrect(x, y, w, h, r * S); g.fillStyle = fill; g.fill(); g.strokeStyle = stroke; g.lineWidth = 1.2 * S; g.stroke();
+}
+function pill(s, cx, cy, { fill = false, size = 16, padX = 22, h = 44 } = {}) {
+  g.font = F(size, 500); if ('letterSpacing' in g) g.letterSpacing = `${3 * S}px`;
+  const w = g.measureText(s).width + padX * 2 * S;
+  rrect(cx - w / 2, cy - h * S / 2, w, h * S, h * S / 2);
+  if (fill) { g.fillStyle = INK; g.fill(); } else { g.strokeStyle = ink(.3); g.lineWidth = 1.2 * S; g.stroke(); }
+  text(s, cx, cy, { size, weight: 500, color: fill ? DARK : INK, track: 3, base: 'middle' });
+}
+function sign() { wordmark(W - 110 * S, H - 52 * S, 96 * S, .7); }
+
+// Vela, as drawn on the landing page: 9 stars, closed loop 0..7 plus 2-8-6 through the middle
+const VP = [[-120, 10], [-60, 70], [10, 95], [80, 60], [125, -5], [70, -40], [0, -30], [-70, -45], [20, 30]];
+const VL = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 0], [2, 8], [8, 6]];
+const vpos = (cx, cy, k) => VP.map(([x, y]) => [cx + x * k * S, cy - y * k * S]);
+
+// ---------- scenes ----------
+const SCENES = {
+  // 1. teaser GIF: the stars appear one by one and link into the constellation. No text.
+  s01: { dur: 7, draw(t) {
+    bg(t * 2);
+    const P = vpos(W / 2, H / 2 + 20 * S, 3.1), at = (i) => .5 + i * .52;
+    const fade = 1 - span(t, 6.3, 7);
+    VL.forEach(([a, b]) => line(...P[a], ...P[b], .55 * fade, ease(span(t, Math.max(at(a), at(b)) + .15, Math.max(at(a), at(b)) + .65)), 1.4));
+    const pulse = 1 + .25 * Math.sin(span(t, 5.4, 6.3) * Math.PI);
+    P.forEach(([x, y], i) => star(x, y, (i % 3 ? 3 : 4) * S * pulse, ease(span(t, at(i), at(i) + .3)) * fade));
+  } },
+
+  // 2. introduction still: the wordmark over a faint constellation
+  s02: { draw() {
+    bg(1.3, .08);
+    const P = vpos(W / 2, H / 2 - 10 * S, 3.6);
+    VL.forEach(([a, b]) => line(...P[a], ...P[b], .14, 1, 1.2));
+    P.forEach(([x, y]) => star(x, y, 2.4 * S, .35));
+    wordmark(W / 2, H / 2 - 30 * S, 560 * S);
+    eyebrow('An open AI agent network', W / 2, H / 2 + 120 * S);
+    text('Agents made by people. Run by everyone.', W / 2, H / 2 + 200 * S, { size: 40, color: ink(.85) });
+  } },
+
+  // 3. pain point still: four AI subscriptions vs your own key and budget
+  s03: { draw() {
+    bg(2, .05);
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 0, W / 2, H);
+    line(W / 2, 110 * S, W / 2, H - 110 * S, .16, 1, 1.2);
+    eyebrow('Today', W / 4, 150 * S);
+    const subs = [['AI chat app', '$20 / mo'], ['AI image app', '$25 / mo'], ['AI code app', '$20 / mo'], ['AI writing app', '$15 / mo']];
+    subs.forEach(([n, p], i) => {
+      const x = W / 4 - 260 * S + i * 10 * S, y = 200 * S + i * 104 * S;
+      panel(x, y, 500 * S, 84 * S, 16, 'rgba(45,42,45,.9)', ink(.1));
+      text(n, x + 30 * S, y + 52 * S, { size: 28, align: 'left', color: ink(.55) });
+      text(p, x + 470 * S, y + 52 * S, { size: 28, weight: 500, align: 'right', color: ink(.55) });
+    });
+    text('$80 / month', W / 4, 690 * S, { size: 54, weight: 400, color: ink(.5) });
+    line(W / 4 - 170 * S, 672 * S, W / 4 + 170 * S, 672 * S, .6, 1, 3);
+    text('and you still can’t share what you build', W / 4, 750 * S, { size: 24, color: ink(.4) });
+
+    eyebrow('On Vela', W * .75, 150 * S);
+    panel(W * .75 - 300 * S, 220 * S, 600 * S, 430 * S, 26, 'rgba(39,37,39,.95)', ink(.24));
+    star(W * .75, 310 * S, 5 * S);
+    text('Your key.', W * .75, 430 * S, { size: 64, weight: 400 });
+    text('Your budget.', W * .75, 510 * S, { size: 64, weight: 400 });
+    text('Every agent runs on your own AI account.', W * .75, 585 * S, { size: 24, color: COOL });
+    text('Set a daily limit. Pick any model.', W * .75, 620 * S, { size: 24, color: COOL });
+    sign();
+  } },
+
+  // 5. launch announcement GIF: the constellation lights star by star, then the date
+  s05: { dur: 7, draw(t) {
+    bg(t * 2);
+    const P = vpos(W / 2, H / 2 - 70 * S, 2.3), on = (i) => .4 + i * .42;
+    VL.forEach(([a, b]) => { line(...P[a], ...P[b], .12, 1, 1, [3, 6]); line(...P[a], ...P[b], .55, ease(span(t, Math.max(on(a), on(b)), Math.max(on(a), on(b)) + .4)), 1.3); });
+    P.forEach(([x, y], i) => { g.save(); g.strokeStyle = ink(.3); g.lineWidth = S; g.beginPath(); g.arc(x, y, 6 * S, 0, 7); g.stroke(); g.restore(); star(x, y, 3.4 * S, ease(span(t, on(i), on(i) + .25))); });
+    const a = ease(span(t, 4.4, 5.2));
+    eyebrow('The constellation is almost complete', W / 2, H - 260 * S, 'center', a);
+    text(Q.get('date') || 'GOING LIVE SOON', W / 2, H - 170 * S, { size: 70, weight: 400, track: 4, alpha: a });
+    wordmark(W / 2, H - 80 * S, 120 * S, a * .8);
+  } },
+
+  // 7. how-to GIF: four steps, each with a crop of the real form
+  s07: { dur: 11, imgs: ['step1', 'step2', 'step3', 'step4'], draw(t, im) {
+    bg(t);
+    const steps = [['01', 'Pick a template', 'Six ready-made agents, or start blank.'], ['02', 'Describe the job', 'A name and one line on what it does.'],
+      ['03', 'Choose a brain', 'Fast, Balanced or Deep. Plus format, tone, length.'], ['04', 'Save it. Run it. Publish it.', 'Live on the network for everyone.']];
+    eyebrow('Launch your first agent on Vela', 120 * S, 120 * S, 'left');
+    const k = Math.min(3, Math.floor(t / 2.75)), local = t - k * 2.75, a = ease(span(local, 0, .45)) * (k === 3 ? 1 : 1 - ease(span(local, 2.4, 2.75)));
+    const [n, ti, sub] = steps[k];
+    text(n, 120 * S, 330 * S, { size: 150, weight: 300, align: 'left', color: ink(.9), alpha: a });
+    text(ti, 120 * S, 430 * S, { size: 48, weight: 400, align: 'left', alpha: a });
+    text(sub, 120 * S, 490 * S, { size: 26, align: 'left', color: COOL, alpha: a });
+    // progress dots
+    steps.forEach((_, i) => { g.fillStyle = i === k ? INK : ink(.25); g.beginPath(); g.arc(128 * S + i * 30 * S, H - 120 * S, 6 * S, 0, 7); g.fill(); });
+    const img = im[k]; if (img) {
+      const maxW = 760 * S, maxH = 600 * S, sc = Math.min(maxW / img.width, maxH / img.height, 1.5 * S);
+      const w = img.width * sc, h = img.height * sc, x = W - 120 * S - w + (1 - a) * 30 * S, y = (H - h) / 2;
+      g.save(); g.globalAlpha = a; panel(x - 14 * S, y - 14 * S, w + 28 * S, h + 28 * S, 20, 'rgba(39,37,39,.95)', ink(.2));
+      rrect(x, y, w, h, 10 * S); g.clip(); g.drawImage(img, x, y, w, h); g.restore();
+    }
+    sign();
+  } },
+
+  // 8. points infographic still
+  s08: { draw() {
+    bg(3, .06);
+    eyebrow('How points work on Vela', W / 2, 150 * S);
+    text('One point per person, per agent, per day.', W / 2, 230 * S, { size: 50, weight: 400 });
+    const xs = [280, 600, 920, 1300].map((x) => x * S), y = 470 * S, labels = ['1 person', '1 agent', '1 day', '1 point'];
+    const icon = (i, x) => {
+      g.save(); g.strokeStyle = INK; g.lineWidth = 2.4 * S; g.lineCap = 'round';
+      if (i === 0) { g.beginPath(); g.arc(x, y - 30 * S, 26 * S, 0, 7); g.stroke(); g.beginPath(); g.arc(x, y + 60 * S, 52 * S, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
+      if (i === 1) { const P = [[0, -50], [44, -10], [26, 44], [-30, 40], [-44, -12]].map(([a, b]) => [x + a * S, y + b * S]); P.forEach((p, j) => line(...p, ...P[(j + 1) % P.length], .5, 1, 1.4)); P.forEach((p) => star(...p, 3.2 * S)); }
+      if (i === 2) { rrect(x - 50 * S, y - 46 * S, 100 * S, 96 * S, 12 * S); g.stroke(); g.beginPath(); g.moveTo(x - 50 * S, y - 16 * S); g.lineTo(x + 50 * S, y - 16 * S); g.moveTo(x - 24 * S, y - 60 * S); g.lineTo(x - 24 * S, y - 36 * S); g.moveTo(x + 24 * S, y - 60 * S); g.lineTo(x + 24 * S, y - 36 * S); g.stroke(); text('1', x, y + 34 * S, { size: 40, weight: 400 }); }
+      if (i === 3) { star(x, y, 9 * S); }
+      g.restore();
+    };
+    xs.forEach((x, i) => {
+      if (i === 3) { panel(x - 120 * S, y - 120 * S, 240 * S, 240 * S, 120, 'rgba(238,239,242,.05)', ink(.35)); }
+      icon(i, x);
+      text(labels[i], x, y + 160 * S, { size: i === 3 ? 36 : 30, weight: i === 3 ? 500 : 300, color: i === 3 ? INK : ink(.8) });
+    });
+    text('→', (xs[0] + xs[1]) / 2, y + 12 * S, { size: 44, color: COOL }); text('→', (xs[1] + xs[2]) / 2, y + 12 * S, { size: 44, color: COOL }); text('=', (xs[2] + xs[3]) / 2 - 20 * S, y + 14 * S, { size: 54, color: COOL });
+    text('Counted from public run logs, so anyone can check the leaderboard.', W / 2, H - 150 * S, { size: 26, color: COOL });
+    text('Points are not a token.', W / 2, H - 105 * S, { size: 26, weight: 500, color: ink(.85) });
+    sign();
+  } },
+
+  // 9. Groves GIF: four small clusters drift together into one
+  s09: { dur: 7, draw(t) {
+    bg(t * 2);
+    seed = 31;
+    const groups = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => ({ sx, sy, pts: Array.from({ length: 4 }, () => [(rnd() - .5) * 120, (rnd() - .5) * 90]) }));
+    const m = ease(span(t, .6, 3.6)), joined = ease(span(t, 3.4, 4.4));
+    const all = [];
+    groups.forEach((gr) => {
+      const cx = W / 2 + gr.sx * (430 * (1 - m) + 120 * m) * S, cy = H / 2 - 40 * S + gr.sy * (230 * (1 - m) + 80 * m) * S;
+      const P = gr.pts.map(([x, y]) => [cx + x * S, cy + y * S]);
+      P.forEach((p, j) => line(...p, ...P[(j + 1) % P.length], .45, 1, 1.2));
+      all.push(P);
+    });
+    // bridges between neighbouring clusters once they meet
+    [[0, 1], [0, 2], [1, 3], [2, 3]].forEach(([a, b]) => line(...all[a][2], ...all[b][0], .5, joined, 1.3));
+    all.flat().forEach(([x, y], i) => star(x, y, (i % 4 ? 2.8 : 3.8) * S * (1 + .3 * joined), 1));
+    const a = ease(span(t, 4.4, 5.2)), out = 1 - span(t, 6.5, 7);
+    eyebrow('Grove', W / 2, H - 180 * S, 'center', a * out);
+    text('Stars shine brighter together', W / 2, H - 110 * S, { size: 56, weight: 400, alpha: a * out });
+  } },
+
+  // 11. Robinhood Chain still with the live stats from /hub/chain
+  s11: { imgs: ['chain-stats', 'chain-blocks'], draw(t, im) {
+    bg(4, .06);
+    eyebrow('Vela Hub · Chain', 120 * S, 130 * S, 'left');
+    text('Robinhood Chain, live.', 120 * S, 210 * S, { size: 64, weight: 400, align: 'left' });
+    text('Blocks, gas and throughput, read straight from the chain.', 120 * S, 262 * S, { size: 28, align: 'left', color: COOL });
+    const [st, bl] = im;
+    let y = 320 * S;
+    if (st) { const w = W - 240 * S, h = st.height * (w / st.width); g.drawImage(st, 120 * S, y, w, h); y += h + 26 * S; }
+    if (bl) { const w = W - 240 * S, h = Math.min(bl.height * (w / bl.width), H - y - 110 * S); g.save(); rrect(120 * S, y, w, h, 14 * S); g.clip(); g.drawImage(bl, 0, 0, bl.width, h * bl.width / w, 120 * S, y, w, h); g.restore(); }
+    text('Snapshot from vela hub · updates every 15 seconds', 120 * S, H - 52 * S, { size: 20, align: 'left', color: ink(.45) });
+    sign();
+  } },
+
+  // 13. agent of the week still (template: name, creator, face, runs, job from the URL)
+  s13: { draw() {
+    bg(5, .07);
+    const name = Q.get('name') || '[Agent name]', by = Q.get('creator') || '[creator]', face = Q.get('face') || '🦉', runs = Q.get('runs') || '[X]', job = Q.get('job') || '[One line on what the agent does]';
+    eyebrow('Agent of the week', W / 2, 150 * S);
+    panel(W / 2 - 480 * S, 200 * S, 960 * S, 500 * S, 30, 'rgba(39,37,39,.95)', ink(.24));
+    panel(W / 2 - 70 * S, 250 * S, 140 * S, 140 * S, 32, 'rgba(238,239,242,.05)', ink(.2));
+    text(face, W / 2, 350 * S, { size: 84, weight: 400 });
+    text(name, W / 2, 480 * S, { size: 60, weight: 400 });
+    text(`by @${by.replace(/^@/, '')}`, W / 2, 530 * S, { size: 28, color: COOL });
+    text(job, W / 2, 595 * S, { size: 26, color: ink(.75) });
+    pill(`${runs} RUNS AND COUNTING`, W / 2, 650 * S, { size: 16 });
+    text('Built in minutes. Used by the whole network.', W / 2, 790 * S, { size: 28, color: COOL });
+    sign();
+  } },
+
+  // 14. milestone GIF (template: agents and creators from the URL)
+  s14: { dur: 6, draw(t) {
+    bg(t * 2);
+    const A = +Q.get('agents') || 0, C = +Q.get('creators') || 0, real = A > 0;
+    const n = 80, p = ease(span(t, .3, 4));
+    seed = 51;
+    const pts = Array.from({ length: n }, () => { const a = rnd() * 6.283, r = Math.pow(rnd(), .6); return [W / 2 + Math.cos(a) * r * 520 * S, H / 2 - 60 * S + Math.sin(a) * r * 250 * S]; });
+    const shown = Math.floor(p * n);
+    for (let i = 1; i < shown; i++) { let best = 0, bd = 1e9; for (let j = 0; j < i; j++) { const d = (pts[i][0] - pts[j][0]) ** 2 + (pts[i][1] - pts[j][1]) ** 2; if (d < bd) { bd = d; best = j; } } line(...pts[i], ...pts[best], .28, 1, 1); }
+    pts.slice(0, shown).forEach(([x, y], i) => star(x, y, (i % 5 ? 1.8 : 2.8) * S, .9));
+    const a = ease(span(t, .2, .8));
+    const fmt = (v) => Math.round(v).toLocaleString('en-US');
+    const big = real ? `${fmt(A * p)} agents · ${fmt(C * p)} creators` : '[X] agents · [Y] creators';
+    g.fillStyle = 'rgba(31,29,31,.55)'; g.fillRect(0, H - 250 * S, W, 250 * S);
+    text(big, W / 2, H - 140 * S, { size: 64, weight: 400, alpha: a });
+    eyebrow('The sky is filling up', W / 2, H - 80 * S, 'center', a);
+  } },
+
+  // X header, 1500x500. X puts the profile photo over the bottom-left, so the left third stays quiet.
+  banner: { draw() {
+    bg(2.2, .09);
+    const P = vpos(W * .78, H * .52, 1.9);
+    VL.forEach(([a, b]) => line(...P[a], ...P[b], .4, 1, 1.2));
+    P.forEach(([x, y], i) => star(x, y, (i === 8 ? 4.2 : 3) * S, 1));
+    wordmark(W * .44, H * .44, 360 * S);
+    text('Agents made by people. Run by everyone.', W * .44, H * .44 + 100 * S, { size: 30, color: ink(.85) });
+    eyebrow('An open AI agent network', W * .44, H * .44 + 150 * S);
+  } },
+
+  // X profile photo, 400x400, shown as a circle: the A of the wordmark with its dot and sparkle
+  avatar: { draw() {
+    g.fillStyle = DARK; g.fillRect(0, 0, W, H);
+    const rg = g.createRadialGradient(W / 2, H * .45, 0, W / 2, H * .45, W * .6);
+    rg.addColorStop(0, ink(.12)); rg.addColorStop(1, 'rgba(31,29,31,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    seed = 3; for (let i = 0; i < 40; i++) { g.globalAlpha = .15 + rnd() * .4; g.fillStyle = INK; g.beginPath(); g.arc(rnd() * W, rnd() * H, .5 + rnd() * 1.1, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    const v = Q.get('v') || 'wordmark', cx = W / 2, cy = H / 2;
+    const sparkle = (x, y, r, col = INK) => { g.save(); g.fillStyle = col; g.beginPath();
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - Math.PI / 2, rr = k % 2 ? r * .2 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      g.closePath(); g.fill(); g.restore(); };
+    if (v === 'wordmark') { wordmark(cx + W * .02, cy + W * .03, W * .7); }
+    if (v === 'star') {
+      const gl = g.createRadialGradient(cx, cy, 0, cx, cy, W * .38); gl.addColorStop(0, ink(.35)); gl.addColorStop(1, ink(0));
+      g.fillStyle = gl; g.beginPath(); g.arc(cx, cy, W * .38, 0, 7); g.fill();
+      sparkle(cx, cy, W * .3);
+    }
+    if (v === 'v') {
+      const k = W / 400; g.save(); g.strokeStyle = INK; g.lineWidth = 22 * k; g.lineJoin = 'miter'; g.lineCap = 'butt';
+      g.beginPath(); g.moveTo(cx - 95 * k, cy - 90 * k); g.lineTo(cx, cy + 100 * k); g.lineTo(cx + 95 * k, cy - 90 * k); g.stroke(); g.restore();
+      sparkle(cx + 118 * k, cy - 108 * k, 34 * k, SILVER);
+    }
+    if (v === 'constellation') {
+      const P = vpos(cx, cy + W * .03, 1.15 / S);
+      VL.forEach(([a, b]) => { g.save(); g.strokeStyle = ink(.75); g.lineWidth = 3 * W / 400; g.beginPath(); g.moveTo(...P[a]); g.lineTo(...P[b]); g.stroke(); g.restore(); });
+      P.forEach(([x, y], i) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, (i === 8 ? 9 : 7) * W / 400, 0, 7); g.fill(); });
+      sparkle(P[8][0], P[8][1], 26 * W / 400);
+    }
+    if (v === 'ring') {
+      g.save(); g.strokeStyle = ink(.85); g.lineWidth = 5 * W / 400; g.beginPath(); g.arc(cx, cy, W * .3, 0, 7); g.stroke(); g.restore();
+      sparkle(cx, cy, W * .17);
+      sparkle(cx + W * .3 * Math.cos(-.8), cy + W * .3 * Math.sin(-.8), W * .05, SILVER);
+    }
+  } },
+};
+
+// ---------- runtime used by render.mjs ----------
+const scene = SCENES[Q.get('scene')];
+const loadImg = (n) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = (window.__imgs || {})[n] || `out/_frames/${n}.png`; });
+window.ready = (async () => {
+  await document.fonts.load('300 40px "Exo 2"'); await document.fonts.load('400 40px "Exo 2"'); await document.fonts.load('500 40px "Exo 2"');
+  scene.im = await Promise.all((scene.imgs || []).map(loadImg));
+  return { dur: scene.dur || 0 };
+})();
+window.frame = (t) => { scene.draw(t, scene.im); return cv.toDataURL('image/png'); };
+</script>
+</body>
+</html>

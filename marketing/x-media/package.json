@@ -1,0 +1,9 @@
+{
+  "name": "vela-x-media",
+  "private": true,
+  "type": "module",
+  "description": "Renders the X launch media (images, GIFs, videos) for Vela. Not part of the site build.",
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
