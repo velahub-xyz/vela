@@ -61,7 +61,8 @@ function line(x1, y1, x2, y2, a = .5, p = 1, w = 1.2, dash) {
 const WM = ['M4 6 18 38 32 6', 'M68 6H48V38H68M48 22H64', 'M84 6V38H104', 'M120 38 134 6 148 38'].map((d) => new Path2D(d));
 const WM_DOT = new Path2D('M134 27m-3.2 0a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0');
 const WM_SPARK = new Path2D('M160 4 161.5 8 165.5 9.5 161.5 11 160 15 158.5 11 154.5 9.5 158.5 8Z');
-function wordmark(cx, cy, w, a = 1) {
+// The old wordmark with its sparkle, kept for the avatar options. Media use brand() below.
+function wordmarkOld(cx, cy, w, a = 1) {
   const k = w / 170; g.save(); g.globalAlpha = a; g.translate(cx - w / 2, cy - 22 * k); g.scale(k, k);
   g.strokeStyle = INK; g.lineWidth = 2.2; g.lineJoin = 'miter'; WM.forEach((p) => g.stroke(p));
   g.fillStyle = INK; g.fill(WM_DOT); g.fillStyle = SILVER; g.fill(WM_SPARK); g.restore();
@@ -80,6 +81,8 @@ function lockup(cx, cy, h, a = 1) {
   g.strokeStyle = INK; g.lineWidth = 2.2; g.lineJoin = 'miter'; WM.forEach((p) => g.stroke(p));
   g.fillStyle = INK; g.fill(WM_DOT); g.restore();
 }
+// The logo in the media: the lockup, sized from the width the old wordmark had (w), centred on (cx, cy).
+function wordmark(cx, cy, w, a = 1) { lockup(cx, cy, 30 * w / 170, a); }
 function text(s, x, y, { size = 40, weight = 300, color = INK, align = 'center', track = 0, alpha = 1, base = 'alphabetic' } = {}) {
   g.save(); g.globalAlpha = alpha; g.font = F(size, weight); g.fillStyle = color; g.textAlign = align; g.textBaseline = base;
   if ('letterSpacing' in g) g.letterSpacing = `${track * S}px`;
@@ -312,11 +315,12 @@ const SCENES = {
     g.fillStyle = rg; g.fillRect(0, 0, W, H);
     seed = 3; for (let i = 0; i < 40; i++) { g.globalAlpha = .15 + rnd() * .4; g.fillStyle = INK; g.beginPath(); g.arc(rnd() * W, rnd() * H, .5 + rnd() * 1.1, 0, 7); g.fill(); }
     g.globalAlpha = 1;
-    const v = Q.get('v') || 'wordmark', cx = W / 2, cy = H / 2;
+    const v = Q.get('v') || 'mark', cx = W / 2, cy = H / 2;
     const sparkle = (x, y, r, col = INK) => { g.save(); g.fillStyle = col; g.beginPath();
       for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - Math.PI / 2, rr = k % 2 ? r * .2 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
       g.closePath(); g.fill(); g.restore(); };
-    if (v === 'wordmark') { wordmark(cx + W * .02, cy + W * .03, W * .7); }
+    if (v === 'wordmark') { wordmarkOld(cx + W * .02, cy + W * .03, W * .7); }
+    if (v === 'mark') { g.fillStyle = '#141315'; g.fillRect(0, 0, W, H); mark(cx, cy, W * 54 / 128); }
     if (v === 'star') {
       const gl = g.createRadialGradient(cx, cy, 0, cx, cy, W * .38); gl.addColorStop(0, ink(.35)); gl.addColorStop(1, ink(0));
       g.fillStyle = gl; g.beginPath(); g.arc(cx, cy, W * .38, 0, 7); g.fill();
