@@ -14,7 +14,7 @@ canvas.webgl{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-ind
 .logo{position:absolute;left:2.6rem;top:2.2rem;display:flex;align-items:center;gap:.9rem;pointer-events:auto}
 .logo svg{width:1.9rem;height:3rem}
 .logo span{font-weight:400;font-size:1.05rem;letter-spacing:.26em;line-height:1.15;text-transform:uppercase}
-.logo svg.wordmark{width:7.6rem;height:auto;color:var(--ink)}
+.logo svg.wordmark{width:9.9rem;height:auto;color:var(--ink)}
 .hair{position:absolute;top:2.85rem;left:15rem;right:6.4rem;height:1px;background:linear-gradient(90deg,rgba(238,239,242,0),rgba(238,239,242,.35) 12%,rgba(238,239,242,.35) 88%,rgba(238,239,242,.1))}
 .nav{position:absolute;left:2.6rem;top:7.4rem;display:flex;flex-direction:column;gap:1.25rem;pointer-events:auto}
 .nav a{font-size:.92rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;opacity:.85;transition:opacity .3s}
@@ -159,7 +159,7 @@ canvas.webgl{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-ind
   border:1px solid rgba(238,239,242,.16);box-shadow:inset 0 1px 0 rgba(238,239,242,.06),0 12px 40px rgba(0,0,0,.28)}
 .snav-home .snav{background:rgba(31,29,31,.42)}
 .snav-logo{display:flex;align-items:center;flex:none;color:var(--ink);padding:6px 0}
-.snav-logo svg{width:106px;height:auto}
+.snav-logo svg{width:138px;height:auto}
 .snav-links{display:flex;align-items:center;gap:2px;margin:0 auto;padding:4px;border-radius:999px;border:1px solid rgba(238,239,242,.12);background:rgba(238,239,242,.03)}
 .snav-link{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border:0;border-radius:999px;background:none;cursor:pointer;
   font:500 12.5px/1 var(--font-exo),"Exo 2",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(238,239,242,.7);transition:color .25s,background .25s,box-shadow .25s}
@@ -219,18 +219,18 @@ button.snav-ca:hover{border-color:rgba(238,239,242,.45);background:rgba(238,239,
 .snav-panel-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .snav-cta.big{align-self:flex-start;height:48px;padding:0 26px;font-size:13px}
 @media (max-width:1280px){.snav{gap:14px;padding-left:20px}.snav-link{padding:0 12px;letter-spacing:.1em}.snav-ca-k{padding-right:8px}}
-@media (max-width:1180px){.snav-link{padding:0 10px;letter-spacing:.08em}.snav-cta svg{display:none}.snav-logo svg{width:94px}}
+@media (max-width:1180px){.snav-link{padding:0 10px;letter-spacing:.08em}.snav-cta svg{display:none}.snav-logo svg{width:122px}}
 @media (max-width:1280px){.snav-right>.snav-npm{display:none}}
 @media (max-width:1080px){.snav-links,.snav-right>.snav-cta,.snav-right>.snav-x,.snav-right>.snav-code{display:none}.snav-burger{display:grid}.snav-right{margin-left:auto}}
 @media (min-width:1081px){.snav-panel{display:none}}
-@media (max-width:600px){.snav-wrap{top:10px;padding:0 10px}.snav{height:58px;padding:0 8px 0 18px;border-radius:16px}.snav-logo svg{width:92px}}
+@media (max-width:600px){.snav-wrap{top:10px;padding:0 10px}.snav{height:58px;padding:0 8px 0 18px;border-radius:16px}.snav-logo svg{width:120px}}
 
 /* ---------- site footer (components/site/site-footer.tsx), same outlined look as the navbar ---------- */
 .sfoot{max-width:1320px;margin:0 auto;padding:24px 20px 28px;font-family:var(--font-exo),"Exo 2",system-ui,sans-serif;color:var(--ink)}
 .sfoot-card{display:grid;grid-template-columns:1.6fr 1fr 1fr 1.2fr;gap:40px;padding:40px;border-radius:24px;background:rgba(238,239,242,.025);
   border:1px solid rgba(238,239,242,.16);box-shadow:inset 0 1px 0 rgba(238,239,242,.06)}
 .sfoot-logo{display:inline-flex;color:var(--ink)}
-.sfoot-logo svg{width:120px;height:auto}
+.sfoot-logo svg{width:156px;height:auto}
 .sfoot-brand p{margin:18px 0 22px;max-width:34ch;font-size:14.5px;line-height:1.6;color:var(--cool)}
 .sfoot-brand .snav-cta{display:inline-flex}
 .sfoot-col{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
