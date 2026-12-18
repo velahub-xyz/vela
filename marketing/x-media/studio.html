@@ -66,6 +66,20 @@ function wordmark(cx, cy, w, a = 1) {
   g.strokeStyle = INK; g.lineWidth = 2.2; g.lineJoin = 'miter'; WM.forEach((p) => g.stroke(p));
   g.fillStyle = INK; g.fill(WM_DOT); g.fillStyle = SILVER; g.fill(WM_SPARK); g.restore();
 }
+// The logo mark, as in app/icon.svg: a white slab and a silver shard. Visible box 63x54, centred on (50,50).
+const MK_A = new Path2D('M18.5 23H38.5L59.5 60L50.5 77Z'), MK_B = new Path2D('M56.5 23H81.5L65.5 51L63.5 34Z');
+function mark(cx, cy, h, a = 1) {
+  const k = h / 54; g.save(); g.globalAlpha = a; g.translate(cx - 50 * k, cy - 50 * k); g.scale(k, k);
+  g.fillStyle = INK; g.fill(MK_A); g.fillStyle = '#a9abb4'; g.fill(MK_B); g.restore();
+}
+// The mark, then the wordmark without its sparkle, centred on (cx, cy). h is the letter height.
+function lockup(cx, cy, h, a = 1) {
+  const k = h / 32, mh = h * 1.7, mw = mh * 63 / 54, gap = h * .85, x0 = cx - (mw + gap + 144 * k) / 2;
+  mark(x0 + mw / 2, cy, mh, a);
+  g.save(); g.globalAlpha = a; g.translate(x0 + mw + gap - 4 * k, cy - 22 * k); g.scale(k, k);
+  g.strokeStyle = INK; g.lineWidth = 2.2; g.lineJoin = 'miter'; WM.forEach((p) => g.stroke(p));
+  g.fillStyle = INK; g.fill(WM_DOT); g.restore();
+}
 function text(s, x, y, { size = 40, weight = 300, color = INK, align = 'center', track = 0, alpha = 1, base = 'alphabetic' } = {}) {
   g.save(); g.globalAlpha = alpha; g.font = F(size, weight); g.fillStyle = color; g.textAlign = align; g.textBaseline = base;
   if ('letterSpacing' in g) g.letterSpacing = `${track * S}px`;
@@ -274,9 +288,20 @@ const SCENES = {
     const P = vpos(W * .78, H * .52, 1.9);
     VL.forEach(([a, b]) => line(...P[a], ...P[b], .4, 1, 1.2));
     P.forEach(([x, y], i) => star(x, y, (i === 8 ? 4.2 : 3) * S, 1));
-    wordmark(W * .44, H * .44, 360 * S);
+    lockup(W * .44, H * .42, 58 * S);
     text('Agents made by people. Run by everyone.', W * .44, H * .44 + 100 * S, { size: 30, color: ink(.85) });
     eyebrow('An open AI agent network', W * .44, H * .44 + 150 * S);
+  } },
+
+  // Link preview for velahub.xyz (public/og.png), 1200x630: the logo over the constellation
+  og: { draw() {
+    bg(1.6, .08);
+    const P = vpos(W / 2, H * .44, 2.75 / S);
+    VL.forEach(([a, b]) => line(...P[a], ...P[b], .16, 1, 1.2));
+    P.forEach(([x, y]) => star(x, y, 2.2, .4));
+    lockup(W / 2, H * .43, 74);
+    eyebrow('An open AI agent network', W / 2, H * .43 + 108);
+    text('Agents made by people. Run by everyone.', W / 2, H * .43 + 170, { size: 32 / S, color: ink(.85) });
   } },
 
   // X profile photo, 400x400, shown as a circle: the A of the wordmark with its dot and sparkle

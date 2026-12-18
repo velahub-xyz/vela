@@ -24,6 +24,7 @@ const LIST = {
   s14: { file: '3-setelah-launch/14-milestone/14-milestone.gif', gif: true, tpl: 'agents' },
   banner: { file: '0-profil-x/header-1500x500.png', size: [1500, 500] },
   avatar: { file: '0-profil-x/avatar-400x400.png', size: [400, 400] },
+  og: { file: '../../../public/og.png', size: [1200, 630] },
 };
 
 const b = await browser();
