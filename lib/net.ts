@@ -39,6 +39,8 @@ interface Net {
   getDoc(path: string): Promise<Doc | undefined>;
   setDoc(path: string, data: Doc): Promise<void>;
   deleteDoc(path: string): Promise<void>;
+  /** Tells the server this person ran a published agent; the server dates it and keeps the run log. */
+  logRun(c: string, aid: string): Promise<void>;
   presence(me: { name: string; page: string }, cb: (peers: Peer[]) => void): () => void;
 }
 
@@ -137,6 +139,7 @@ function serverNet(): Net {
       await api('/api/net/doc', { method: 'PUT', body: JSON.stringify({ path, data: value }) });
       cols.local(path, value);
     },
+    async logRun(c, aid) { await api('/api/net/run', { method: 'POST', body: JSON.stringify({ c, aid }) }); },
     async deleteDoc(path) {
       await api(`/api/net/doc?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
       cols.local(path, undefined);

@@ -64,16 +64,12 @@ export async function runAgent(
   return res;
 }
 
+// The server writes the run log (one entry per agent per UTC day, dated by its own clock), so a person
+// cannot add points by editing their own log.
 async function logRun(c: string, aid: string) {
-  const net = getNet(); const me = net.who();
-  if (!me) return;
-  const path = `runs/${me.uid}`;
-  const doc = (await net.getDoc(path)) || {};
-  const log = (Array.isArray(doc.log) ? (doc.log as string[]) : []).filter((k) => typeof k === 'string');
-  const entry = `${c}|${aid}|${today()}`;
-  if (log.includes(entry)) return;
-  // keep the last 500 entries: enough for months of points
-  await net.setDoc(path, { log: [...log, entry].slice(-500) });
+  const net = getNet();
+  if (!net.who()) return;
+  await net.logRun(c, aid);
 }
 
 // ---------- hooks ----------

@@ -81,7 +81,9 @@ canvas.webgl{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-ind
 .mag-label span{opacity:.6}
 
 /* loader */
-.loader{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 50%,#3b383b 0%,#1f1d1f 70%);display:flex;align-items:center;justify-content:center;cursor:default}
+/* under the navbar (z 40), so the menu works while the sky loads; it leaves by itself after 6s if the script never starts */
+.loader{position:fixed;inset:0;z-index:39;animation:loader-out .6s ease 6s forwards;background:radial-gradient(circle at 50% 50%,#3b383b 0%,#1f1d1f 70%);display:flex;align-items:center;justify-content:center;cursor:default}
+@keyframes loader-out{to{opacity:0;visibility:hidden;pointer-events:none}}
 .loader .ring{position:relative;width:9rem;height:9rem}
 .loader svg{width:100%;height:100%;transform:rotate(-90deg)}
 .loader circle{fill:none;stroke-width:1}

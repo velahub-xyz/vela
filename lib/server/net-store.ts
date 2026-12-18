@@ -5,7 +5,8 @@ import { Pool } from 'pg';
 
 // The network's storage, on the server: small JSON documents addressed by path, plus wallet sessions.
 //   creators/<uid>                 handle, bio, grove and published agents (public)
-//   runs/<uid>                     the agents a person ran, one entry per agent per day (public)
+//   runs/<uid>                     the agents a person ran, one entry per agent per day (public). Only the
+//                                  server writes it (recordRun), dated by the server's clock.
 //   groves/<uid>                   a Grove its founder started (public)
 //   data/users/<uid>/agents/<id>   an agent saved to a person's account (only that person)
 // <uid> is the lowercase wallet address that signed in. Anyone reads the public documents; people write
@@ -29,7 +30,7 @@ export const idOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 export const canReadCol = (col: string, uid: string | null) => PUBLIC_COLS.includes(col) || (!!uid && col === `data/users/${uid}/agents`);
 export const canRead = (p: string, uid: string | null) => canReadCol(colOf(p), uid);
 const canWrite = (p: string, uid: string) =>
-  p === `creators/${uid}` || p === `runs/${uid}` || p === `groves/${uid}` || new RegExp(`^data/users/${uid}/agents/[A-Za-z0-9_-]{1,64}$`).test(p);
+  p === `creators/${uid}` || p === `groves/${uid}` || new RegExp(`^data/users/${uid}/agents/[A-Za-z0-9_-]{1,64}$`).test(p);
 
 function checkWrite(p: string, uid: string | null) {
   if (!uid) throw new NetError('Sign in with your wallet first.', 401);
@@ -168,6 +169,25 @@ export async function putDoc(p: string, raw: unknown, uid: string | null) {
   if (p.startsWith('data/users/') && !(await db().get(p)) && (await db().count(`data/users/${uid}/agents/`)) >= MAX_SAVED) throw new NetError(`You can save up to ${MAX_SAVED} agents. Delete one first.`);
   await db().put(p, uid!, data);
   changed(p, data);
+}
+/** Records that a signed-in person ran someone else's published agent today (UTC, the server's date).
+ *  One entry per agent per day; the creator earns a point for it. Running your own agent earns nothing. */
+export const MAX_RUNS_A_DAY = 50, RUN_LOG = 500;
+export async function recordRun(uid: string | null, c: unknown, aid: unknown) {
+  if (!uid) throw new NetError('Sign in with your wallet first.', 401);
+  if (typeof c !== 'string' || !/^0x[0-9a-f]{40}$/.test(c) || typeof aid !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(aid)) throw new NetError('That agent could not be found.', 404);
+  if (c === uid) return { counted: false, reason: 'own agent' };
+  const creator = await db().get(`creators/${c}`);
+  const agents = creator?.agents as Doc | undefined;
+  if (!agents || typeof agents !== 'object' || !agents[aid]) throw new NetError('That agent is not published.', 404);
+  const day = new Date().toISOString().slice(0, 10), p = `runs/${uid}`, entry = `${c}|${aid}|${day}`;
+  const log = (((await db().get(p))?.log as unknown[]) || []).filter((k): k is string => typeof k === 'string');
+  if (log.includes(entry)) return { counted: false, reason: 'already today' };
+  if (log.filter((k) => k.endsWith(`|${day}`)).length >= MAX_RUNS_A_DAY) return { counted: false, reason: 'daily cap' };
+  const data = { log: [...log, entry].slice(-RUN_LOG) };
+  await db().put(p, uid, data);
+  changed(p, data);
+  return { counted: true };
 }
 export async function deleteDoc(p: string, uid: string | null) {
   checkWrite(p, uid);
